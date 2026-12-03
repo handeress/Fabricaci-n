@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
 <script src="subir.js"></script>
+<script src="adjuntos.js"></script>
 <style>
 :root{--papel:#f3f1ea;--hoja:#fffdf8;--tinta:#1f2a1c;--gris:#667061;--linea:#d8d6cb;--acento:#4d7c0f;--amb:#a16207;--rojo:#b91c1c}
 *{box-sizing:border-box}html,body{margin:0}
@@ -72,7 +73,7 @@ label.et{display:block;font-size:12px;letter-spacing:.07em;text-transform:upperc
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.4',GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'fabricacion'},KERF=3;
+const VERSION='1.5',GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'fabricacion'},KERF=3;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const S={vista:'inicio',proy:localStorage.getItem('fa_proy')||'todos',id:null,tab:'resumen'};
 // 3D: la app le agrega al visor el código que guarda la vista y lo recarga si el celular lo borró.
@@ -98,9 +99,13 @@ async function archivo(ruta,v,fresco){const k='https://datos.local/'+ruta+'?v='+
  const b=await red(ruta);if(c)await c.put(k,new Response(b));return b;}
 async function url(r,v){const k=r+v;if(!urls[k])urls[k]=URL.createObjectURL(await archivo(r,v));return urls[k];}
 async function json(r,v,fresco){return JSON.parse(await (await archivo(r,v,fresco)).text());}
+Adj.iniciar({carpeta:GH.carpeta,nombre:'Fabricación',demo:false,token:()=>token,archivo:(r,v)=>archivo(r,v),
+  ver:async(a,lo,hi)=>{$('#zoom').style.display='block';$('#zi').src='';try{$('#zi').src=await lo();$('#zi').src=await hi();}catch(e){toast('Sin señal y sin guardar');}},
+  toast:t=>toast(t),alCambiar:()=>{if(S.vista!=='subir')pintar();}});
 async function cargar(fresco){const KS='https://datos.local/fabricacion/app/subidas.json';
  try{base=await json(GH.carpeta+'/indice.json','',!!fresco||!!(token&&navigator.onLine));estado=token&&navigator.onLine?'Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}):'Sin señal: se muestra lo guardado.';
   try{const c=await cacheDe();if(token&&navigator.onLine){subs=await Subir.leer(token,GH.carpeta);if(c)await c.put(KS,new Response(JSON.stringify(subs)));}else if(c){const g=await c.match(KS);if(g)subs=JSON.parse(await g.text());}}catch(e){}
+  try{await Adj.leer();}catch(e){}
   unir();}
  catch(e){estado=token?(e.message==='sin señal'?'Sin señal y sin datos guardados.':e.message):'Sin llave. Abre la Bitácora una vez en este navegador o pega la llave en Ajustes.';}
  if(S.vista!=='subir'||!$('#fOk'))pintar();}
@@ -148,18 +153,19 @@ function pintar(){syncHist();$('#atras').hidden=S.vista==='inicio';
  document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{S.vista='item';S.id=b.dataset.i;S.tab='resumen';scrollTo(0,0);pintar();});}
 async function pintarItem(){let it;try{it=await item(S.id);}catch(e){$('#main').innerHTML='<p class="vacio">No se pudo abrir (sin señal y sin guardar).</p>';return;}
  $('#titulo').textContent=it.nombre;
- const tabs=[['resumen','Resumen'],['piezas','Piezas'],['corte','Corte y compras'],...(it.planos.length?[['plano','Plano']]:[]),...(it.visor?[['3d','3D']]:[]),['taller','Taller'],['historial','Historial']];
+ const tabs=[['resumen','Resumen'],['piezas','Piezas'],['corte','Corte y compras'],...(it.planos.length?[['plano','Plano']]:[]),...(it.visor?[['3d','3D']]:[]),['adj','Imágenes y docs'+(Adj.cuantos('item:'+it.id)?' ('+Adj.cuantos('item:'+it.id)+')':'')],['taller','Taller'],['historial','Historial']];
  let h=`<div class="tabs">${tabs.map(([k,n])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${n}</button>`).join('')}</div><div id="cont"></div>`;
- $('#main').innerHTML=h;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;pintar();});
- const c=$('#cont');({resumen:tResumen,piezas:tPiezas,corte:tCorte,plano:tPlano,'3d':t3d,taller:tTaller,historial:tHist})[S.tab](it,c);}
+ $('#main').innerHTML=h;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;pintar();});const tOn=$('.tabs .on');if(tOn)tOn.scrollIntoView({block:'nearest',inline:'nearest'});
+ const c=$('#cont');({resumen:tResumen,piezas:tPiezas,corte:tCorte,plano:tPlano,'3d':t3d,adj:tAdj,taller:tTaller,historial:tHist})[S.tab](it,c);}
 function tResumen(it,c){const rv=[...it.revisiones.map(r=>r.texto),...it.piezas.filter(p=>p.revisar).map(p=>p.codigo+': '+p.revisar)];
  const hechos=JSON.parse(localStorage.getItem('fa_pasos_'+it.id)||'{}');
  c.innerHTML=`<div class="fila">${badge(it.estado)}<span class="estado">${esc(it.proyectoNombre)} · ${esc(it.tipo)}</span></div><div class="caja">${esc(it.nota)}</div>
  ${rv.length?`<h2 class="g">Para revisar (${rv.length})</h2>`+rv.map(t=>`<div class="rev">⚠ ${esc(t)}</div>`).join(''):''}
  ${it.procesos.length?`<h2 class="g">Proceso</h2><div class="caja">`+it.procesos.map((p,i)=>`<label class="check"><input type="checkbox" data-k="${i}" ${hechos[i]?'checked':''}> <span>${esc(p.texto)}</span></label>`).join('')+`<p class="sub">Las marcas quedan en este aparato.</p></div>`:''}
- ${it.planos.length?'':`<div class="fila"><button class="btn sec" id="bNueva">⬆ Subir plano</button></div>`}
+ <div class="fila">${it.planos.length?'':`<button class="btn sec" id="bNueva">⬆ Subir plano</button>`}<button class="btn sec" id="bAdj">📎 Imágenes y documentos${Adj.cuantos('item:'+it.id)?' ('+Adj.cuantos('item:'+it.id)+')':''}</button></div>
  ${it.docs.length?`<div class="fila">${it.docs.map(d=>`<a class="btn sec" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.titulo)}</a>`).join('')}</div>`:''}`;
  const bn=c.querySelector('#bNueva');if(bn)bn.onclick=()=>abrirSubir(it.id);
+ c.querySelector('#bAdj').onclick=()=>{S.tab='adj';scrollTo(0,0);pintar();};
  c.querySelectorAll('[data-k]').forEach(x=>x.onchange=()=>{hechos[x.dataset.k]=x.checked;localStorage.setItem('fa_pasos_'+it.id,JSON.stringify(hechos));});}
 function porMaterial(ps){const g={};for(const p of ps)(g[p.material]=g[p.material]||[]).push(p);return g;}
 function tPiezas(it,c){if(!it.piezas.length){c.innerHTML='<p class="vacio">Sin piezas todavía: está por diseñar.</p>';return;}
@@ -185,6 +191,9 @@ function tPlano(it,c){c.innerHTML=it.planos.map((p,i)=>`<div class="caja hoja"><
  c.querySelector('#bNueva').onclick=()=>abrirSubir(it.id);
  c.querySelectorAll('[data-k]').forEach(async img=>{const p=it.planos[+img.dataset.k];try{img.src=await url(p.lo,it.actualizado);}catch(e){}
   img.onclick=async()=>{$('#zoom').style.display='block';$('#zi').src=img.src;try{$('#zi').src=await url(p.hi,it.actualizado);}catch(e){}};});}
+// Imágenes y documentos del ítem (fotos del taller, cotizaciones, fichas, DWG…). Los documentos de Claude van arriba.
+function tAdj(it,c){c.innerHTML=(it.docs.length?`<h2 class="g">Documentos del diseño</h2><div class="fila">${it.docs.map(d=>`<a class="btn sec" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.titulo)}</a>`).join('')}</div>`:'')
+  +Adj.seccion('item:'+it.id,{titulo:'Subidos desde la app'});Adj.montar(c);}
 function t3d(it,c){c.innerHTML='<p class="estado" id="e3">Cargando 3D…</p><iframe class="visor" id="vis" title="3D"></iframe>';
  archivo(it.visor,it.actualizado).then(b=>b.text()).then(t=>{$('#vis').srcdoc=conGuardado(t,'fab:'+it.id);$('#e3').textContent='';}).catch(()=>{$('#e3').textContent='No se pudo cargar el 3D (sin señal y sin guardar).';});}
 function tTaller(it,c){const ps=it.piezas.filter(p=>p.largo);
