@@ -7,6 +7,7 @@
 <title>Fabricación</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
+<script src="subir.js"></script>
 <style>
 :root{--papel:#f3f1ea;--hoja:#fffdf8;--tinta:#1f2a1c;--gris:#667061;--linea:#d8d6cb;--acento:#4d7c0f;--amb:#a16207;--rojo:#b91c1c}
 *{box-sizing:border-box}html,body{margin:0}
@@ -52,6 +53,14 @@ input.campo{flex:1;min-width:0;background:var(--hoja);border:1px solid var(--lin
 #zoom button{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;background:var(--tinta);color:#fff;border:0;border-radius:999px;width:46px;height:46px;font-size:22px}
 #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
+.fc{width:100%;background:var(--hoja);border:1px solid var(--linea);border-radius:10px;padding:11px 12px;min-height:46px;font:inherit;color:inherit}
+textarea.fc{min-height:70px;resize:vertical}
+label.et{display:block;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--gris);margin:14px 2px 5px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prev{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:8px}
+.prev div{background:var(--hoja);border:1px solid var(--linea);border-radius:10px;overflow:hidden}.prev img{width:100%;display:block;aspect-ratio:11/8.5;object-fit:contain;background:#ece8de}.prev input{border:0;border-top:1px solid var(--linea);width:100%;padding:8px;min-height:40px;background:transparent}
+.radio{display:flex;gap:10px;align-items:center;min-height:44px}
+.app{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#ecfccb;color:var(--acento);margin-left:4px}
 </style>
 </head>
 <body>
@@ -63,7 +72,7 @@ input.campo{flex:1;min-width:0;background:var(--hoja);border:1px solid var(--lin
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.3',GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'fabricacion'},KERF=3;
+const VERSION='1.4',GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'fabricacion'},KERF=3;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const S={vista:'inicio',proy:localStorage.getItem('fa_proy')||'todos',id:null,tab:'resumen'};
 // 3D: la app le agrega al visor el código que guarda la vista y lo recarga si el celular lo borró.
@@ -72,9 +81,9 @@ function conGuardado(html,clave){let h=html;const a=h.indexOf('const cam=');if(a
 // Recuerda dónde estabas (elemento y pestaña) para volver ahí al recargar o reabrir la app (hasta 12 h).
 const LUGAR_K='fa_lugar',LUGAR_C=["vista", "proy", "id", "tab"];
 function guardarLugar(){try{const o={t:Date.now()};LUGAR_C.forEach(k=>o[k]=S[k]);localStorage.setItem(LUGAR_K,JSON.stringify(o));}catch(e){}}
-(function(){try{const o=JSON.parse(localStorage.getItem(LUGAR_K)||'null');if(o&&Date.now()-o.t<12*3600e3&&o.vista!=='ajustes')LUGAR_C.forEach(k=>{if(o[k]!=null)S[k]=o[k];});}catch(e){}})();
+(function(){try{const o=JSON.parse(localStorage.getItem(LUGAR_K)||'null');if(o&&Date.now()-o.t<12*3600e3&&o.vista!=='ajustes'&&o.vista!=='subir')LUGAR_C.forEach(k=>{if(o[k]!=null)S[k]=o[k];});}catch(e){}})();
 
-let token='',ind=null,items={},estado='',urls={};
+let token='',ind=null,base=null,subs=[],items={},estado='',urls={};
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400);}
 function llaveBitacora(){return new Promise(res=>{try{const r=indexedDB.open('bitacora');r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}res('');};r.onerror=()=>res('');
  r.onsuccess=()=>{const db=r.result;try{if(!db.objectStoreNames.contains('meta')){db.close();return res('');}const g=db.transaction('meta').objectStore('meta').get('token');
@@ -89,11 +98,32 @@ async function archivo(ruta,v,fresco){const k='https://datos.local/'+ruta+'?v='+
  const b=await red(ruta);if(c)await c.put(k,new Response(b));return b;}
 async function url(r,v){const k=r+v;if(!urls[k])urls[k]=URL.createObjectURL(await archivo(r,v));return urls[k];}
 async function json(r,v,fresco){return JSON.parse(await (await archivo(r,v,fresco)).text());}
-async function cargar(fresco){
- try{ind=await json(GH.carpeta+'/indice.json','',!!fresco||!!(token&&navigator.onLine));estado=token&&navigator.onLine?'Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}):'Sin señal: se muestra lo guardado.';}
+async function cargar(fresco){const KS='https://datos.local/fabricacion/app/subidas.json';
+ try{base=await json(GH.carpeta+'/indice.json','',!!fresco||!!(token&&navigator.onLine));estado=token&&navigator.onLine?'Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}):'Sin señal: se muestra lo guardado.';
+  try{const c=await cacheDe();if(token&&navigator.onLine){subs=await Subir.leer(token,GH.carpeta);if(c)await c.put(KS,new Response(JSON.stringify(subs)));}else if(c){const g=await c.match(KS);if(g)subs=JSON.parse(await g.text());}}catch(e){}
+  unir();}
  catch(e){estado=token?(e.message==='sin señal'?'Sin señal y sin datos guardados.':e.message):'Sin llave. Abre la Bitácora una vez en este navegador o pega la llave en Ajustes.';}
- pintar();}
-async function item(id){const m=ind.items.find(x=>x.id===id);if(!items[id]||items[id].actualizado!==m.actualizado)items[id]=await json(GH.carpeta+'/'+id+'/item.json',m.actualizado);return items[id];}
+ if(S.vista!=='subir'||!$('#fOk'))pintar();}
+// Lo subido desde la app (fabricacion/app/subidas.json) se suma al índice de Claude; lo que Claude ya incorporó no se repite.
+const subsOrden=()=>subs.slice().sort((a,b)=>String(a.creado).localeCompare(String(b.creado)));
+function unir(){if(!base)return;const d=JSON.parse(JSON.stringify(base));
+ for(const s of subsOrden()){if(Subir.incorporada(base,s.id))continue;const i=d.items.find(x=>x.id===s.item.id);
+  if(!i)d.items.push(Object.assign({estado:'borrador',piezas:0,revisar:0},s.item,{actualizado:s.creado,subida:s.id}));
+  else if(String(s.creado)>String(i.actualizado||''))i.subida=s.id;}
+ ind=d;}
+function itemVacio(m){return{id:m.id,nombre:m.nombre,proyecto:m.proyecto,proyectoNombre:m.proyectoNombre,tipo:m.tipo||'',estado:m.estado||'borrador',nota:'Creado desde la app al subir un plano. Falta cargar piezas y materiales.',unidad:'mm',barras:{},piezas:[],materiales:[],herrajes:[],procesos:[],planos:[],visor:'',docs:[],revisiones:[],historial:[],actualizado:m.actualizado};}
+function aplicar(b){const it=JSON.parse(JSON.stringify(b));['piezas','materiales','herrajes','procesos','planos','docs','revisiones','historial'].forEach(k=>it[k]=it[k]||[]);
+ for(const s of subsOrden()){if(s.item.id!==it.id||Subir.incorporada(b,s.id)||Subir.incorporada(base,s.id))continue;
+  const hs=s.plano.hojas,nuevos=hs.map(h=>({titulo:hs.length>1?s.plano.titulo+' · '+h.titulo:s.plano.titulo,lo:h.lo,hi:h.hi}));
+  if(s.nuevo&&!it.historial.length)it.historial.push({fecha:s.fecha,tipo:'creado',texto:'Creado desde la app'});
+  const viejos=it.planos.map(x=>x.titulo);
+  if(s.modo==='agregar'){it.planos=it.planos.concat(nuevos);it.historial.push({fecha:s.fecha,tipo:'plano',texto:'Plano agregado desde la app: '+s.plano.titulo+' ('+hs.length+(hs.length===1?' hoja)':' hojas)')});}
+  else{it.planos=nuevos;it.historial.push({fecha:s.fecha,tipo:'plano',texto:'Plano subido desde la app: '+s.plano.titulo+(viejos.length?' · reemplaza: '+viejos.join(', '):'')});}
+  if(s.nota)it.historial.push({fecha:s.fecha,tipo:'evento',texto:s.nota});}
+ return it;}
+async function item(id){const m=ind.items.find(x=>x.id===id);
+ if(!(base.items||[]).some(x=>x.id===id))return aplicar(itemVacio(m));
+ const bm=base.items.find(x=>x.id===id);if(!items[id]||items[id].actualizado!==bm.actualizado)items[id]=await json(GH.carpeta+'/'+id+'/item.json',bm.actualizado);return aplicar(items[id]);}
 const EST={'diseñado':['diseñado','Diseñado'],'borrador':['borrador','Borrador'],'por diseñar':['por','Por diseñar'],'en fabricación':['fab','En fabricación'],'terminado':['ter','Terminado']};
 const badge=e=>{const x=EST[e]||['','—'];return `<span class="est ${x[0]}">${x[1]}</span>`;};
 const mm=v=>v==null||v===''?'—':Number(v).toLocaleString('es-CO');
@@ -104,14 +134,16 @@ window.addEventListener('popstate',e=>{const n=(e.state&&e.state.n)||0;if(n===0)
 function pintar(){syncHist();$('#atras').hidden=S.vista==='inicio';
  if(S.vista==='ajustes')return pintarAjustes();
  if(S.vista==='item')return pintarItem();
+ if(S.vista==='subir'&&ind)return pintarSubir();
  $('#titulo').textContent='Fabricación';
  if(!ind){$('#main').innerHTML=`<p class="estado">${esc(estado||'Cargando…')}</p>`;return;}
  const proys=[...new Map(ind.items.map(i=>[i.proyecto,i.proyectoNombre])).entries()];
  const lst=ind.items.filter(i=>S.proy==='todos'||i.proyecto===S.proy);
  const orden=['en fabricación','diseñado','borrador','por diseñar','terminado'];
- let h=`<p class="estado">${esc(estado)}</p><div class="chips"><button class="chip${S.proy==='todos'?' on':''}" data-p="todos">Todos</button>${proys.map(([id,n])=>`<button class="chip${S.proy===id?' on':''}" data-p="${esc(id)}">${esc(n)}</button>`).join('')}</div>`;
- for(const e of orden){const g=lst.filter(i=>i.estado===e);if(!g.length)continue;h+=`<h2 class="g">${EST[e][1]}</h2>`+g.map(i=>`<button class="card" data-i="${esc(i.id)}"><div class="t">${esc(i.nombre)}</div><div class="s">${badge(i.estado)}${esc(i.proyectoNombre)} · ${esc(i.tipo)}${i.piezas?' · '+i.piezas+' piezas':''}${i.revisar?` · <span class="warn">⚠ ${i.revisar}</span>`:''}</div></button>`).join('');}
+ let h=`<p class="estado">${esc(estado)}</p><div class="fila"><button class="btn" id="bSubir">⬆ Subir plano</button></div><div class="chips"><button class="chip${S.proy==='todos'?' on':''}" data-p="todos">Todos</button>${proys.map(([id,n])=>`<button class="chip${S.proy===id?' on':''}" data-p="${esc(id)}">${esc(n)}</button>`).join('')}</div>`;
+ for(const e of orden){const g=lst.filter(i=>i.estado===e);if(!g.length)continue;h+=`<h2 class="g">${EST[e][1]}</h2>`+g.map(i=>`<button class="card" data-i="${esc(i.id)}"><div class="t">${esc(i.nombre)}</div><div class="s">${badge(i.estado)}${esc(i.proyectoNombre)} · ${esc(i.tipo)}${i.piezas?' · '+i.piezas+' piezas':''}${i.revisar?` · <span class="warn">⚠ ${i.revisar}</span>`:''}${i.subida?'<span class="app">plano subido</span>':''}</div></button>`).join('');}
  $('#main').innerHTML=h;
+ $('#bSubir').onclick=()=>abrirSubir('');
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;localStorage.setItem('fa_proy',S.proy);pintar();});
  document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{S.vista='item';S.id=b.dataset.i;S.tab='resumen';scrollTo(0,0);pintar();});}
 async function pintarItem(){let it;try{it=await item(S.id);}catch(e){$('#main').innerHTML='<p class="vacio">No se pudo abrir (sin señal y sin guardar).</p>';return;}
@@ -125,7 +157,9 @@ function tResumen(it,c){const rv=[...it.revisiones.map(r=>r.texto),...it.piezas.
  c.innerHTML=`<div class="fila">${badge(it.estado)}<span class="estado">${esc(it.proyectoNombre)} · ${esc(it.tipo)}</span></div><div class="caja">${esc(it.nota)}</div>
  ${rv.length?`<h2 class="g">Para revisar (${rv.length})</h2>`+rv.map(t=>`<div class="rev">⚠ ${esc(t)}</div>`).join(''):''}
  ${it.procesos.length?`<h2 class="g">Proceso</h2><div class="caja">`+it.procesos.map((p,i)=>`<label class="check"><input type="checkbox" data-k="${i}" ${hechos[i]?'checked':''}> <span>${esc(p.texto)}</span></label>`).join('')+`<p class="sub">Las marcas quedan en este aparato.</p></div>`:''}
+ ${it.planos.length?'':`<div class="fila"><button class="btn sec" id="bNueva">⬆ Subir plano</button></div>`}
  ${it.docs.length?`<div class="fila">${it.docs.map(d=>`<a class="btn sec" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.titulo)}</a>`).join('')}</div>`:''}`;
+ const bn=c.querySelector('#bNueva');if(bn)bn.onclick=()=>abrirSubir(it.id);
  c.querySelectorAll('[data-k]').forEach(x=>x.onchange=()=>{hechos[x.dataset.k]=x.checked;localStorage.setItem('fa_pasos_'+it.id,JSON.stringify(hechos));});}
 function porMaterial(ps){const g={};for(const p of ps)(g[p.material]=g[p.material]||[]).push(p);return g;}
 function tPiezas(it,c){if(!it.piezas.length){c.innerHTML='<p class="vacio">Sin piezas todavía: está por diseñar.</p>';return;}
@@ -147,7 +181,8 @@ function tCorte(it,c){let h='';const g=porMaterial(it.piezas);
  if(otros.length)h+=`<h2 class="g">Láminas y otros</h2><table><colgroup><col><col style="width:28%"></colgroup>`+otros.map(([m,ps])=>{const a=ps.reduce((s,p)=>s+(p.largo&&p.ancho&&p.cant?p.largo*p.ancho*p.cant:0),0);return`<tr><td>${esc(m)}<div class="sub">${ps.map(p=>p.codigo+' ×'+(p.cant??'?')).join(', ')}</div></td><td class="n">${a?(a/1e6).toLocaleString('es-CO',{maximumFractionDigits:2})+' m²':'—'}</td></tr>`;}).join('')+'</table>';
  if(it.materiales.length)h+=`<h2 class="g">Compras</h2><table><colgroup><col><col style="width:28%"></colgroup>`+it.materiales.map(x=>`<tr><td>${esc(x.nombre)}${x.nota?`<div class="sub">${esc(x.nota)}</div>`:''}</td><td class="n">${typeof x.cant==='number'?x.cant.toLocaleString('es-CO'):esc(x.cant)} ${esc(x.und)}</td></tr>`).join('')+'</table>';
  c.innerHTML=h||'<p class="vacio">Sin piezas todavía.</p>';}
-function tPlano(it,c){c.innerHTML=it.planos.map((p,i)=>`<div class="caja hoja"><b>${esc(p.titulo)}</b><img data-k="${i}" alt=""></div>`).join('');
+function tPlano(it,c){c.innerHTML=it.planos.map((p,i)=>`<div class="caja hoja"><b>${esc(p.titulo)}</b><img data-k="${i}" alt=""></div>`).join('')+`<div class="fila"><button class="btn sec" id="bNueva">⬆ Subir plano nuevo</button></div>`;
+ c.querySelector('#bNueva').onclick=()=>abrirSubir(it.id);
  c.querySelectorAll('[data-k]').forEach(async img=>{const p=it.planos[+img.dataset.k];try{img.src=await url(p.lo,it.actualizado);}catch(e){}
   img.onclick=async()=>{$('#zoom').style.display='block';$('#zi').src=img.src;try{$('#zi').src=await url(p.hi,it.actualizado);}catch(e){}};});}
 function t3d(it,c){c.innerHTML='<p class="estado" id="e3">Cargando 3D…</p><iframe class="visor" id="vis" title="3D"></iframe>';
@@ -162,10 +197,63 @@ function tTaller(it,c){const ps=it.piezas.filter(p=>p.largo);
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  $('#mic').onclick=()=>{if(!SR)return toast('Este navegador no reconoce voz');const r=new SR();r.lang='es-CO';r.onresult=e=>{$('#med').value=e.results[0][0].transcript;buscar();};r.onerror=()=>toast('No te entendí; repite');r.start();toast('Escuchando…');};}
 function tHist(it,c){c.innerHTML=it.historial.slice().reverse().map(x=>`<div class="caja"><b>${esc(x.fecha)}</b> · <span class="sub">${esc(x.tipo)}</span><div>${esc(x.texto)}</div></div>`).join('')||'<p class="vacio">Sin historial.</p>';}
+/* ===== Subir plano a un ítem (o crear el ítem) desde el celular o el PC ===== */
+let F=null;
+function abrirSubir(id){F={id,prep:null,modo:'reemplazar'};S.vista='subir';scrollTo(0,0);pintar();}
+const opt=(v,t,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(t)}</option>`;
+function pintarSubir(){if(!F)F={id:'',prep:null,modo:'reemplazar'};$('#titulo').textContent='Subir plano';
+ const it=ind.items.find(x=>x.id===F.id);const proys=[...new Map(ind.items.map(i=>[i.proyecto,i.proyectoNombre])).entries()];
+ const pr=F.proy||(S.proy!=='todos'?S.proy:(proys[0]||[''])[0]);
+ let h=`<div class="rev">Escoge el PDF o fotos del plano. Queda en la pestaña Plano del ítem y en su historial.</div>
+ <label class="et">Ítem</label><select class="fc" id="fI">${opt('','Ítem nuevo…',!it)}${ind.items.map(x=>opt(x.id,x.proyectoNombre+' · '+x.nombre,x.id===F.id)).join('')}</select>
+ ${!it?`<input class="fc" id="fN" placeholder="Nombre (ej. Reja de la ventana)" style="margin-top:6px" value="${esc(F.n||'')}">
+ <div class="dos" style="margin-top:6px"><select class="fc" id="fP">${proys.map(([id,n])=>opt(id,n,id===pr)).join('')}${opt('__n','Nuevo proyecto…',pr==='__n')}</select><input class="fc" id="fTi" placeholder="Tipo (Metal, Madera…)" value="${esc(F.ti||'')}"></div>
+ ${pr==='__n'?`<input class="fc" id="fPn" placeholder="Nombre del proyecto" style="margin-top:6px" value="${esc(F.pn||'')}">`:''}`:''}
+ <label class="et">Nombre del plano</label><input class="fc" id="fT" placeholder="Ej. Despiece rev2" value="${esc(F.t||'')}">
+ ${it&&it.piezas!==undefined?`<div class="radio"><label class="radio"><input type="radio" name="modo" value="reemplazar" ${F.modo!=='agregar'?'checked':''}> Reemplaza el plano actual</label><label class="radio"><input type="radio" name="modo" value="agregar" ${F.modo==='agregar'?'checked':''}> Se agrega</label></div>`:''}
+ <label class="et">Nota (opcional, va al historial)</label><textarea class="fc" id="fX">${esc(F.x||'')}</textarea>
+ <label class="et">Archivo</label><input class="fc" id="fA" type="file" accept="application/pdf,image/*" multiple>
+ <div id="prev" class="prev"></div><p class="estado" id="fEst"></p>
+ <div class="fila"><button class="btn" id="fOk" style="background:var(--acento)">⬆ Subir</button><button class="btn sec" id="fNo">Cancelar</button></div>`;
+ $('#main').innerHTML=h;
+ const v=id=>{const e=$(id);return e?e.value:undefined;};
+ const leer=()=>{F.n=v('#fN');F.proy=v('#fP')||F.proy;F.ti=v('#fTi');F.pn=v('#fPn');F.t=v('#fT');F.x=v('#fX');const m=document.querySelector('[name=modo]:checked');if(m)F.modo=m.value;if(F.prep)F.titulos=[...document.querySelectorAll('#prev input')].map(x=>x.value);};
+ $('#fI').onchange=()=>{leer();F.id=$('#fI').value;pintar();};
+ const fp=$('#fP');if(fp)fp.onchange=()=>{leer();pintar();};
+ pintarPrev();
+ $('#fA').onchange=async()=>{const fs=$('#fA').files;if(!fs.length)return;$('#fOk').disabled=true;
+  try{F.prep=await Subir.prepararHojas(fs,x=>$('#fEst').textContent=x);F.titulos=null;$('#fEst').textContent=F.prep.hojas.length+(F.prep.hojas.length===1?' hoja lista':' hojas listas');
+   if(!$('#fT').value)$('#fT').value=fs[0].name.replace(/\.[^.]+$/,'');pintarPrev();}
+  catch(e){F.prep=null;$('#fEst').textContent=e.message||'No se pudo leer el archivo';}$('#fOk').disabled=false;};
+ $('#fNo').onclick=()=>{F=null;history.back();};
+ $('#fOk').onclick=async()=>{leer();await subirPlano();};}
+function pintarPrev(){const d=$('#prev');if(!d||!F.prep)return;
+ d.innerHTML=F.prep.hojas.map((x,i)=>`<div><img data-pv="${i}" alt=""><input value="${esc((F.titulos&&F.titulos[i])||x.titulo)}" aria-label="Nombre de la hoja"></div>`).join('');
+ d.querySelectorAll('[data-pv]').forEach(im=>{im.src=URL.createObjectURL(F.prep.hojas[+im.dataset.pv].lo);});}
+async function subirPlano(){const est=$('#fEst'),bt=$('#fOk');const it=ind.items.find(x=>x.id===F.id);
+ if(!it&&!(F.n||'').trim())return toast('Escribe el nombre del ítem');
+ if(!it&&F.proy==='__n'&&!(F.pn||'').trim())return toast('Escribe el nombre del proyecto');
+ if(!(F.t||'').trim())return toast('Escribe el nombre del plano');
+ if(!F.prep)return toast('Escoge el archivo');
+ if(!token||!navigator.onLine)return toast(token?'Necesitas señal para subir':'Falta la llave (Ajustes)');
+ const id=Subir.nuevoId();let item;
+ if(it)item={id:it.id,nombre:it.nombre,proyecto:it.proyecto,proyectoNombre:it.proyectoNombre,tipo:it.tipo};
+ else{const pid=F.proy==='__n'?Subir.slug(F.pn):F.proy,pn=F.proy==='__n'?F.pn.trim():(ind.items.find(x=>x.proyecto===pid)||{}).proyectoNombre||pid;
+  let iid=pid+'-'+Subir.slug(F.n);if(ind.items.some(x=>x.id===iid))iid+='-'+id.slice(-4);
+  item={id:iid,nombre:F.n.trim(),proyecto:pid,proyectoNombre:pn,tipo:(F.ti||'').trim()};}
+ const prep=Object.assign({},F.prep,{original:F.prep.original&&F.prep.original.ext==='pdf'?F.prep.original:null});
+ const r=Subir.rutasHojas(GH.carpeta,id,prep,F.titulos);
+ const plano={titulo:F.t.trim(),hojas:r.hojas};if(r.original)plano.pdf=r.original;
+ const reg={id,creado:new Date().toISOString(),fecha:Subir.hoy(),tipo:'plano',nuevo:!it,item,plano,modo:F.modo||'reemplazar',nota:(F.x||'').trim(),mensaje:'Fabricación (app): '+item.nombre+' · '+plano.titulo};
+ bt.disabled=true;
+ try{subs=await Subir.enviar(token,GH.carpeta,reg,r.arch,x=>est.textContent=x);
+  const ca=await cacheDe();if(ca)await ca.put('https://datos.local/fabricacion/app/subidas.json',new Response(JSON.stringify(subs)));
+  unir();F=null;toast('Subido: '+plano.titulo);S.vista='item';S.id=item.id;S.tab='plano';scrollTo(0,0);pintar();}
+ catch(e){est.textContent='No se subió: '+(e.message||'error');bt.disabled=false;}}
 function pintarAjustes(){$('#titulo').textContent='Ajustes';
  $('#main').innerHTML=`<p class="estado">${esc(estado)}</p><div class="rev">Usa la llave de la Bitácora si ya la abriste en este navegador. Si no, pega aquí la llave "Bitacora celular".</div>
  <div class="fila"><input class="campo" id="tok" type="password" placeholder="${token?'Hay una llave guardada':'github_pat_…'}"></div>
- <div class="fila"><button class="btn" id="bTok">Guardar llave</button><button class="btn sec" id="bBit">Usar la de la Bitácora</button><button class="btn sec" id="bSync">Actualizar</button></div><p class="estado">Versión ${VERSION} · datos en ${GH.repo}/${GH.carpeta}</p>`;
+ <div class="fila"><button class="btn" id="bTok">Guardar llave</button><button class="btn sec" id="bBit">Usar la de la Bitácora</button><button class="btn sec" id="bSync">Actualizar</button></div><p class="estado">Versión ${VERSION} · datos en ${GH.repo}/${GH.carpeta} · lo subido desde la app va en ${GH.carpeta}/app/</p>`;
  $('#bTok').onclick=()=>{const v=$('#tok').value.trim();if(!v)return toast('Pega primero la llave');token=v;localStorage.setItem('fa_token',v);toast('Llave guardada');cargar(true);};
  $('#bBit').onclick=async()=>{const v=await llaveBitacora();if(!v)return toast('No encontré la llave de la Bitácora');token=v;localStorage.setItem('fa_token',v);toast('Lista');cargar(true);};
  $('#bSync').onclick=()=>{items={};cargar(true);};}

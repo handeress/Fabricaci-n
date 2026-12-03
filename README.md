@@ -3,7 +3,7 @@
 App para consultar en el taller lo que se fabrica y no es mueble de aglomerado: estructuras en madera, metal, prefabricados en concreto y piezas mixtas.
 
 - App: https://handeress.github.io/Fabricaci-n/ (código público, sin datos).
-- Datos: repo privado `handeress/Bitacora-datos`, carpeta `fabricacion/` (`indice.json` + `<id>/item.json`). Los escribe Claude; la app solo lee.
+- Datos: repo privado `handeress/Bitacora-datos`, carpeta `fabricacion/` (`indice.json` + `<id>/item.json`). Los escribe Claude; lo que se sube desde la app va aparte en `fabricacion/app/` (solo lo escribe la app) y se aplica al abrir el ítem.
 - Llave: la de la Bitácora (la toma sola en el mismo navegador) o pegada en Ajustes.
 
 ## Pestañas
@@ -23,3 +23,4 @@ Al cambiar un ítem desde el chat: se edita su item.json, se agrega una línea a
 - 1.2 (23-nov-2026): botón Instalar en el celular; atrás va de subpágina a la página inicial del elemento, luego al inicio y luego cierra la app.
 
 - 1.3 (23-nov-2026): recuerda el elemento y la pestaña al recargar (12 h); el 3D guarda su vista (cámara, filtros, corte, separación, abierto) y se recarga solo si el celular lo borra al cambiar de app.
+- 1.4 (03/12/2026): botón ⬆ Subir plano (inicio, pestaña Plano o Resumen): PDF o fotos a un ítem (reemplaza o se agrega) o crea un ítem nuevo en borrador; deja línea en el historial. Escribe solo en `fabricacion/app/` con la llave de la Bitácora, en un commit; si otro aparato sube al tiempo, reintenta sin pisar. pdf.js (jsDelivr) solo al subir.
