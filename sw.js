@@ -1,5 +1,5 @@
 // Subir el número en cada cambio de la app para que el celular tome la versión nueva.
-const CACHE = 'fabricacion-v7';
+const CACHE = 'fabricacion-v8';
 const ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icono-192.png', 'icono-512.png', 'subir.js', 'adjuntos.js'];
 
 self.addEventListener('install', e => {
