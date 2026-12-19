@@ -24,5 +24,6 @@ Así quedan dos íconos para entrar directo, sin mantener dos apps. Todo cambio 
 
 ## Versiones
 
+- 2.1 (19/12/2026): una parte del 3D puede llevar varios códigos (`codigo: 'CAB 4,CAB 6,CAB 13'`, p. ej. un cajón armado): al tocarla muestra todas sus piezas.
 - 2.0 (19/12/2026): Muebles + Fabricación en un solo código (Taller); por elemento y obra; planos vigentes desde Planos; lista de corte para chulear sincronizada; pieza ↔ 3D; etiquetas en hojas adhesivas; ¿Qué pieza es? en toda la obra.
 - Antes: Muebles 1.0–1.6 y Fabricación 1.0–1.7 (apps separadas).

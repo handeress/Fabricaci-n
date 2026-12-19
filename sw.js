@@ -1,6 +1,6 @@
 // App Taller (mismo archivo en los repos Muebles y Fabricaci-n). Subir VERSION en cada cambio para que el celular tome la versión nueva.
 importScripts('config.js');
-const VERSION = 1;
+const VERSION = 2;
 const PREF = (self.TALLER_CFG && self.TALLER_CFG.cache) || 'taller';
 const CACHE = PREF + '-v' + (100 + VERSION);
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.json', 'icono-192.png', 'icono-512.png', 'subir.js', 'adjuntos.js', 'uso.js'];

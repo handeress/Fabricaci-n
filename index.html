@@ -119,7 +119,7 @@ label.et{display:block;font-size:12px;letter-spacing:.07em;text-transform:upperc
    Lo que escribe la app: taller/marcas/<clave>.json (cortada, canteada, armada, herrajes, pasos), taller/app/adjuntos.json,
    y fabricacion/app/subidas.json (Subir plano a un ítem de fabricación). */
 const CFG=Object.assign({nombre:'Taller',filtro:'todo',pref:'ta',uso:'taller'},window.TALLER_CFG||{});
-const VERSION='2.0',GH={dueno:'handeress',repo:'Bitacora-datos'},KERF=3,P=CFG.pref;
+const VERSION='2.1',GH={dueno:'handeress',repo:'Bitacora-datos'},KERF=3,P=CFG.pref;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DEMO=new URLSearchParams(location.search).has('demo');
 const S={vista:'inicio',proy:localStorage.getItem(P+'_proy')||'todos',tipo:localStorage.getItem(P+'_tipo')||CFG.filtro,key:null,tab:'corte',falta:false,uni:localStorage.getItem(P+'_uni')||'mm',sel3d:null};
@@ -331,10 +331,11 @@ const dims=s=>(String(s||'').match(/\d+(?:[.,]\d+)?/g)||[]).slice(0,3).map(x=>pa
 const dimsP=p=>[p.largo,p.ancho,p.esp].filter(x=>x!=null&&x!=='').map(Number).sort((a,b)=>b-a);
 function igualD(a,b){return a.length&&a.length===b.length&&a.every((x,i)=>Math.abs(x-b[i])<=2);}
 /* Qué partes del 3D son esta pieza: por el campo codigo de la parte (si el visor lo trae), por nombre (= código) o, si no, por medida de corte. */
-function partesDe(p){const n=normal(p.codigo);let r=partes.filter(x=>x.codigo?normal(x.codigo)===n:(normal(x.name)===n||normal(x.name).startsWith(n+' ')));
+function partesDe(p){const n=normal(p.codigo);let r=partes.filter(x=>x.codigo?String(x.codigo).split(',').some(c=>normal(c)===n):(normal(x.name)===n||normal(x.name).startsWith(n+' ')));
  if(!r.length){const d=dimsP(p);if(d.length>=2)r=partes.filter(x=>!/caja/i.test(x.corte)&&igualD(dims(x.corte),d.length===3&&dims(x.corte).length===2?d.slice(0,2):d));}
  return r;}
-function piezaDe(it,parte){const n=normal(parte.codigo||parte.name);let p=it.piezas.find(x=>normal(x.codigo)===n||n.startsWith(normal(x.codigo)+' '));
+function piezasDeParte(it,parte){if(parte.codigo)return String(parte.codigo).split(',').map(c=>it.piezas.find(x=>normal(x.codigo)===normal(c))).filter(Boolean);const p=piezaDe(it,parte);return p?[p]:[];}
+function piezaDe(it,parte){const n=normal(parte.name);let p=it.piezas.find(x=>normal(x.codigo)===n||n.startsWith(normal(x.codigo)+' '));
  if(!p&&!/caja/i.test(parte.corte)){const d=dims(parte.corte);p=it.piezas.find(x=>igualD(dimsP(x),d));}return p;}
 function t3d(it,c){c.innerHTML=`<div id="b3" class="fila"><span class="estado" id="e3" style="margin:0">Cargando 3D…</span></div><iframe class="visor" id="vis" title="3D"></iframe><div id="selPz" hidden></div>`;
  partes=[];vItem=it;
@@ -343,18 +344,20 @@ function enviar3d(m){const f=$('#vis');if(f&&f.contentWindow)f.contentWindow.pos
 function verPieza(it,p,solo){const ids=partesDe(p).map(x=>x.i);const b=$('#selPz');
  if(!ids.length){b.hidden=false;b.innerHTML=`<b>${esc(p.codigo)}</b> no tiene parte enlazada en este 3D (el 3D no usa ese código ni esa medida).`;return;}
  enviar3d({t:'taller-ver',ids,solo:!!solo});mostrarSel(it,p,ids.length,solo);}
-function mostrarSel(it,p,n,solo){const b=$('#selPz');if(!b)return;b.hidden=false;
+function mostrarSel(it,p,n,solo,grupo){const b=$('#selPz');if(!b)return;b.hidden=false;grupo=(grupo||[]).filter(x=>x!==p);
  const N=p.cant||1,v=cuenta(it,p,'a');
  b.innerHTML=`<div class="fila" style="margin:0"><div style="flex:1"><span class="res" style="font-size:24px">${esc(p.codigo)}</span> <span>${esc(p.nombre)}</span><div class="sub" style="color:#d8d6cb">${mm(p.largo)}${p.ancho?' × '+mm(p.ancho):''}${p.esp?' × '+mm(p.esp):''} · ${esc(p.material||'')}${tieneCanto(p)?' · canto '+esc(cantosTxt(p.cantos)):''} · armadas ${v}/${N}${n>1?' · '+n+' en el 3D':''}</div></div></div>
+ ${grupo.length?`<div class="fila" style="margin:6px 0 0"><span class="sub" style="color:#d8d6cb">En esta parte del 3D también:</span>${grupo.map(x=>`<button class="btn sec" data-gr="${esc(x.codigo)}">${esc(x.codigo)}</button>`).join('')}</div>`:''}
  <div class="fila" style="margin:6px 0 0"><button class="btn" id="sA" style="background:var(--acento)">✓ Armada (+1)</button><button class="btn sec" id="sSolo">${solo?'Ver todo':'Solo esta'}</button><button class="btn sec" id="sX">✕</button></div>`;
- b.querySelector('#sA').onclick=()=>{if(v>=N)return toast('Ya están todas armadas');Marcas.poner(it.key,'a:'+p.codigo,v+1);mostrarSel(it,p,n,solo);toast(p.codigo+': armadas '+(v+1)+' de '+N);};
+ b.querySelectorAll('[data-gr]').forEach(x=>x.onclick=()=>{const q=it.piezas.find(z=>z.codigo===x.dataset.gr);mostrarSel(it,q,partesDe(q).length,solo,[p].concat(grupo));});
+ b.querySelector('#sA').onclick=()=>{if(v>=N)return toast('Ya están todas armadas');Marcas.poner(it.key,'a:'+p.codigo,v+1);mostrarSel(it,p,n,solo,grupo);toast(p.codigo+': armadas '+(v+1)+' de '+N);};
  b.querySelector('#sSolo').onclick=()=>solo?(enviar3d({t:'taller-todo'}),verPieza(it,p,false)):verPieza(it,p,true);
  b.querySelector('#sX').onclick=()=>{enviar3d({t:'taller-todo'});b.hidden=true;};}
 addEventListener('message',e=>{const d=e.data||{};if(!vItem||S.tab!=='3d')return;
  if(d.t==='taller-parts'){partes=d.parts||[];const n=vItem.piezas.filter(p=>partesDe(p).length).length;$('#e3').textContent=`${n} de ${vItem.piezas.length} piezas enlazadas con el 3D · toca una pieza para ver su código`;
   if(S.sel3d){const p=vItem.piezas.find(x=>x.codigo===S.sel3d);S.sel3d=null;if(p)setTimeout(()=>verPieza(vItem,p,true),300);}}
- if(d.t==='taller-sel'){if(d.i<0)return;const pa=partes.find(x=>x.i===d.i);if(!pa)return;const p=piezaDe(vItem,pa);
-  if(p)mostrarSel(vItem,p,partesDe(p).length,false);else{const b=$('#selPz');b.hidden=false;b.innerHTML=`<b>${esc(pa.name)}</b> · ${esc(pa.corte)}<div class="sub" style="color:#d8d6cb">No está en la lista de piezas de este ítem.</div>`;}}});
+ if(d.t==='taller-sel'){if(d.i<0)return;const pa=partes.find(x=>x.i===d.i);if(!pa)return;const ps=piezasDeParte(vItem,pa),p=ps[0];
+  if(p)mostrarSel(vItem,p,partesDe(p).length,false,ps);else{const b=$('#selPz');b.hidden=false;b.innerHTML=`<b>${esc(pa.name)}</b> · ${esc(pa.corte)}<div class="sub" style="color:#d8d6cb">No está en la lista de piezas de este ítem.</div>`;}}});
 
 /* ---------- ¿Qué pieza es? (dictado o escrito), en todos los ítems de la obra ---------- */
 let hallados={};try{hallados=JSON.parse(localStorage.getItem('taller_hallados')||'{}');}catch(e){}
